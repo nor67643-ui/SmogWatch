@@ -1,0 +1,54 @@
+{
+ "raw": 420768,
+ "dropped_warmup": 288,
+ "dropped_no_label": 8811,
+ "model_rows": 411669,
+ "reconciled": true,
+ "null_features": 0,
+ "split": {
+  "test": [
+   102681,
+   14746.0
+  ],
+  "train": [
+   205701,
+   34931.0
+  ],
+  "val": [
+   103287,
+   12993.0
+  ]
+ },
+ "capped": {
+  "PM10": 697,
+  "SO2": 263,
+  "NO2": 434,
+  "CO": 1614,
+  "O3": 486,
+  "WSPM": 299
+ },
+ "pm25_imputed": 8739,
+ "seconds": 23.344919443130493,
+ "redundant_pairs": [
+  [
+   "lag1",
+   "mean3",
+   0.993
+  ],
+  [
+   "lag1",
+   "mean6",
+   0.964
+  ],
+  [
+   "lag3",
+   "mean6",
+   0.979
+  ],
+  [
+   "mean3",
+   "mean6",
+   0.976
+  ]
+ ]
+}

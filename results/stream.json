@@ -1,0 +1,19 @@
+{
+ "batches": 168,
+ "messages_unique": 2016,
+ "duplicates": 106,
+ "late": 60,
+ "readings_in_db": 2016,
+ "alerts_docs": 2016,
+ "p50": 1.1874887943267822,
+ "p95": 1.4502715706825258,
+ "max": 3.732882499694824,
+ "first": 3.732882499694824,
+ "wall_s": 225.1521782875061,
+ "parity_max_abs_diff": 0.0,
+ "parity_exact": 2016,
+ "parity_n": 2016,
+ "tp": 1228,
+ "fp": 224,
+ "fn": 97
+}

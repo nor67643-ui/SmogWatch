@@ -1,0 +1,38 @@
+{
+ "folds": [
+  [
+   "Aotizhongxin",
+   "Guanyuan",
+   "Shunyi"
+  ],
+  [
+   "Changping",
+   "Gucheng",
+   "Tiantan"
+  ],
+  [
+   "Dingling",
+   "Huairou",
+   "Wanliu"
+  ],
+  [
+   "Dongsi",
+   "Nongzhanguan",
+   "Wanshouxigong"
+  ]
+ ],
+ "unseen": {
+  "Aotizhongxin": 0.7519181585677749,
+  "Guanyuan": 0.7410841654778887,
+  "Shunyi": 0.6960098724804608,
+  "Changping": 0.7503526093088858,
+  "Gucheng": 0.7564766839378239,
+  "Tiantan": 0.7485294117647059,
+  "Dingling": 0.7242591662481165,
+  "Huairou": 0.6937561942517344,
+  "Wanliu": 0.7523773297831875,
+  "Dongsi": 0.7375643224699828,
+  "Nongzhanguan": 0.7398803238296374,
+  "Wanshouxigong": 0.742756183745583
+ }
+}

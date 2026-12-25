@@ -1,0 +1,5 @@
+{"fixed_before_modelling": true,
+ "O1_data_quality": "Every one of the 420,768 raw records is accounted for (kept or dropped with a reason) and no model feature contains a missing value",
+ "O2_warning_skill": "On the untouched final year, 6-h-ahead F1 at least 10% (relative) above the persistence rule, and recall >= 0.80 at the alert threshold",
+ "O3_new_station": "Mean F1 on stations never used in training within 0.05 of F1 on the same stations when they are used",
+ "O4_latency": "95th percentile micro-batch processing time < 10 s for one network-hour on 2 CPU cores"}

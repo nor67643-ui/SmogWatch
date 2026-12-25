@@ -1,0 +1,74 @@
+[
+ {
+  "model": "LR",
+  "params": {
+   "regParam": 0.0
+  },
+  "val_pr_auc": 0.7755748857690109,
+  "fit_s": 11.243910074234009
+ },
+ {
+  "model": "LR",
+  "params": {
+   "regParam": 0.001
+  },
+  "val_pr_auc": 0.7747074741633172,
+  "fit_s": 4.204733848571777
+ },
+ {
+  "model": "LR",
+  "params": {
+   "regParam": 0.01
+  },
+  "val_pr_auc": 0.7693010619449936,
+  "fit_s": 3.039252519607544
+ },
+ {
+  "model": "LR",
+  "params": {
+   "regParam": 0.1
+  },
+  "val_pr_auc": 0.7517910873328905,
+  "fit_s": 2.056138038635254
+ },
+ {
+  "model": "RF",
+  "params": {
+   "maxDepth": 8,
+   "minInstancesPerNode": 20,
+   "numTrees": 100
+  },
+  "val_pr_auc": 0.7827704728732409,
+  "fit_s": 35.902939558029175
+ },
+ {
+  "model": "RF",
+  "params": {
+   "maxDepth": 12,
+   "minInstancesPerNode": 20,
+   "numTrees": 100
+  },
+  "val_pr_auc": 0.7963204679969277,
+  "fit_s": 107.6634156703949
+ },
+ {
+  "model": "GBT",
+  "params": {
+   "maxDepth": 4,
+   "maxIter": 60,
+   "stepSize": 0.1
+  },
+  "val_pr_auc": 0.7953772023867914,
+  "fit_s": 26.537628412246704
+ },
+ {
+  "model": "GBT",
+  "params": {
+   "maxDepth": 6,
+   "maxIter": 60,
+   "stepSize": 0.1
+  },
+  "val_pr_auc": 0.793708238616128,
+  "fit_s": 37.527865409851074
+ }
+]
