@@ -18,17 +18,29 @@ def table(y, x, a):
     d = prf(y, a); on = x <= THRESH
     d["onset_recall"] = float(a[on & (y == 1)].mean()); d["onset_precision"] = float(y[on & (a == 1)].mean()) if (on & (a == 1)).any() else None
     d["onset_n"] = int((on & (y == 1)).sum()); return d
-def episodes(df, a):
-    """Onset = first of >=3 consecutive observed heavy hours after >=6 h observed at or below the threshold."""
-    df = df.assign(a=a); n = det = 0; lead = []; per = []
-    for st, g in df.groupby("station"):
-        idx = pd.date_range(g.ts.min(), g.ts.max(), freq="h"); g = g.set_index("ts").reindex(idx)
-        v, al = g.pm25_obs.to_numpy(), g.a.to_numpy()
-        for i in range(6, len(v) - 3):
-            if (v[i:i + 3] > THRESH).all() and (v[i - 6:i] <= THRESH).all():
-                w = al[i - 6:i] == 1; n += 1
-                if w.any(): det += 1; lead.append(6 - int(np.argmax(w)))
-    return dict(episodes=n, detected=det, rate=det / n, median_lead_h=float(np.median(lead)) if lead else None, mean_lead_h=float(np.mean(lead)) if lead else None)
+# Hourly forecasts and episodes have different eligibility rules.
+full = {m: L[m,"test"] for m in ("LR","RF","GBT")}
+grid = full["RF"]
+assert not grid.duplicated(["station","ts"]).any()
+assert grid.groupby("station").ts.diff().dropna().eq(pd.Timedelta(hours=1)).all()
+observed = grid.y.notna().to_numpy()
+for m, frame in full.items():
+    assert frame[["station","ts","y"]].equals(grid[["station","ts","y"]])
+    L[m,"test"] = frame.loc[observed].reset_index(drop=True)
+windows = []
+for station, frame in grid.groupby("station"):
+    obs = frame.pm25_obs.to_numpy()
+    blocks = np.lib.stride_tricks.sliding_window_view(obs, 9)
+    starts = np.flatnonzero((blocks[:,:6] <= THRESH).all(1) & (blocks[:,6:] > THRESH).all(1))
+    windows.extend(frame.index.to_numpy()[starts])
+idx = np.array(windows)[:,None] + np.arange(6)
+def episodes(a):
+    flags = a[idx] == 1
+    hit = flags.any(1)
+    lead = 6 - flags[hit].argmax(1)
+    return dict(episodes=len(hit), detected=int(hit.sum()), rate=float(hit.mean()),
+                median_lead_h=float(np.median(lead)) if len(lead) else None,
+                mean_lead_h=float(np.mean(lead)) if len(lead) else None)
 v0, t0 = L["RF", "val"], L["RF", "test"]; y, x = t0.y.to_numpy(), t0.PM25.to_numpy(); out = {}
 rows = {"Persistence (150)": (x > THRESH).astype(int)}
 tp = t_f1(v0.y.to_numpy(), v0.PM25.to_numpy()); rows["Persistence (tuned)"] = (x >= tp).astype(int)
@@ -38,14 +50,23 @@ for m in ("LR", "RF", "GBT"):
     thr[m] = t_f1(L[m, "val"].y.to_numpy(), L[m, "val"].p.to_numpy()); rows[m] = (L[m, "test"].p.to_numpy() >= thr[m]).astype(int)
 # alert policy: the validation threshold with >= 0.85 recall (0.05 safety margin over the 0.80 target)
 thr["RF_alert"] = t_recall(v0.y.to_numpy(), v0.p.to_numpy(), 0.85); rows["RF (alert policy)"] = (t0.p.to_numpy() >= thr["RF_alert"]).astype(int)
-out["table"] = {k: {**table(y, x, a), **{"ep_" + q: w for q, w in episodes(t0, a).items()}} for k, a in rows.items()}
+all_alerts = {"Persistence (150)": (grid.PM25.to_numpy()>THRESH), "Persistence (tuned)": (grid.PM25.to_numpy()>=tp)}
+for m in full:
+    all_alerts[m] = full[m].p.to_numpy() >= thr[m]
+all_alerts["RF (alert policy)"] = grid.p.to_numpy() >= thr["RF_alert"]
+out["counts"] = {"issued":len(grid), "hourly_scored":len(y), "episodes":len(idx)}
+flags=all_alerts["RF (alert policy)"][idx]
+events=grid.loc[idx[:,0]+6,["station","ts"]].copy()
+events["lead_hours"]=np.where(flags.any(1),6-flags.argmax(1),0)
+events.to_csv(f"{RES}/episodes.csv",index=False)
+out["table"] = {k: {**table(y, x, a), **{"ep_" + q: w for q, w in episodes(all_alerts[k]).items()}} for k, a in rows.items()}
 out["thresholds"] = thr; out["base_rate"] = float(y.mean())
 out["ap"] = {"Persistence": ap(y, x), **{m: ap(L[m, "test"].y.to_numpy(), L[m, "test"].p.to_numpy()) for m in ("LR", "RF", "GBT")}}
 on = x <= THRESH
 out["ap_onset"] = {"base": float(y[on].mean()), "Persistence": ap(y[on], x[on]), **{m: ap(y[on], L[m, "test"].p.to_numpy()[on]) for m in ("LR", "RF", "GBT")}}
 # chance level: shift each alert series by 3-49 whole weeks, keeping its rate and burstiness
-def shifted(a, k): return pd.Series(a).groupby(t0.station.to_numpy()).transform(lambda q: np.roll(q.to_numpy(), k * 168)).to_numpy()
-out["chance_detection"] = {k: float(np.mean([episodes(t0, shifted(rows[k], w))["rate"] for w in range(3, 50, 2)])) for k in ("RF", "RF (alert policy)")}
+def shifted(a, k): return pd.Series(a).groupby(grid.station.to_numpy()).transform(lambda q: np.roll(q.to_numpy(), k * 168)).to_numpy()
+out["chance_detection"] = {k: float(np.mean([episodes(shifted(all_alerts[k], w))["rate"] for w in range(3, 50, 2)])) for k in ("RF", "RF (alert policy)")}
 wk = ((t0.ts - t0.ts.min()).dt.days // 7).to_numpy(); W = wk.max() + 1
 def cnt(a): return np.stack([np.bincount(wk, w, W) for w in ((a == 1) & (y == 1), (a == 1) & (y == 0), (a == 0) & (y == 1))])
 f = lambda c: 2 * c[0] / (2 * c[0] + c[1] + c[2])

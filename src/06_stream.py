@@ -11,7 +11,7 @@ START, END, HIST_H = datetime(2016, 12, 15), datetime(2016, 12, 22), 54
 mode = sys.argv[1] if len(sys.argv) > 1 else "replay"
 s = spark("stream", shuffle=2)
 s.conf.set("spark.sql.adaptive.enabled", "false")
-db = MongoClient(os.environ.get("MONGO_URI", "mongodb://127.0.0.1:27017"), tz_aware=False).smog
+db = MongoClient(os.environ.get("MONGO_URI", "mongodb://127.0.0.1:27017"), tz_aware=False)["smogwatch_replay" if mode == "replay" else "smogwatch_live"]
 model = PipelineModel.load(f"{LAKE}/models/RF"); caps = json.load(open(f"{RES}/caps.json"))
 clim = s.read.parquet(f"{LAKE}/climatology").cache(); clim.count()
 TH = json.load(open(f"{RES}/evaluation.json"))["thresholds"]["RF_alert"]
@@ -39,7 +39,7 @@ if mode == "kafka":
            .select(F.from_json(F.col("value").cast("string"), MSG).alias("m")).select("m.*"))
     src.writeStream.foreachBatch(score).option("checkpointLocation", f"{LAKE}/ckpt_kafka").trigger(processingTime="10 seconds").start().awaitTermination()
 else:
-    for c in ("readings", "alerts", "metrics"): db[c].drop()
+    if db.list_collection_names(): raise RuntimeError("Use an empty smogwatch_replay database or archive the previous run first.")
     db.readings.create_index("ts"); db.alerts.create_index([("station", 1), ("ts", -1)])
     b = s.read.parquet(f"{LAKE}/bronze").select(*cols, "ts")
     upsert([{k: r[k] for k in cols} for r in b.filter((F.col("ts") >= START - timedelta(hours=HIST_H)) & (F.col("ts") < START)).collect()])

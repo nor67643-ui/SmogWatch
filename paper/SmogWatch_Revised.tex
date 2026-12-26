@@ -1,0 +1,202 @@
+\documentclass[12pt,onecolumn,journal]{IEEEtran}
+\usepackage[margin=1in,letterpaper]{geometry}
+\usepackage{graphicx,booktabs,amsmath,url,setspace}
+\usepackage[hidelinks]{hyperref}
+\input{metrics}
+\newcommand{\pmfine}{PM$_{2.5}$}
+\newcommand{\unitconc}{$\mu$g/m$^3$}
+\newcommand{\fig}[3]{\begin{figure}[!ht]\centering\includegraphics[width=#2\linewidth]{#1.pdf}\caption{#3}\label{fig:#1}\end{figure}}
+\setlength{\parindent}{1.2em}
+\pagestyle{plain}
+\begin{document}
+\title{SmogWatch: Six-Hour Early Warning of Heavy PM$_{2.5}$ Pollution Using Apache Spark}
+\author{Malak Salama, Malak Gaber, Nour Abdelal, Rodina Amr, and Eshraq Nabil\\[4pt]
+\small Department of Computer Science, Nile University\\
+\small m.mahmoud2385@nu.edu.eg, m.chaaban2334@nu.edu.eg, n.abdelal2322@nu.edu.eg,\\
+\small r.amr2373@nu.edu.eg, e.nabil2381@nu.edu.eg\\
+\small CSCI461 --- Introduction to Big Data, Fall 2026}
+\maketitle
+\thispagestyle{plain}
+\doublespacing
+\begin{abstract}
+A school planning an outdoor activity needs advance notice of heavy pollution. SmogWatch estimates whether a station's fine particulate concentration will exceed 150 micrograms per cubic metre exactly six hours after a reading. We analysed 420,768 hourly records from twelve Beijing stations using Apache Spark. We compared logistic regression, random forest and gradient-boosted trees against persistence on the final year. Random forest achieved an F1 score of \RFf{} compared with \Basef{} for persistence. A separate alert threshold detected \Hits{} of 593 station-level episodes before onset, with a median warning time of \Lead{} hours among detected episodes. The false-positive rate was \Far{} of observed negative targets. We counted episodes on the complete observation timeline, keeping hourly forecasts even when their future outcomes were missing. To examine geographic transfer, we repeated preprocessing and calibration without each group of held-out stations. Finally, we replayed historical messages through Spark Structured Streaming and MongoDB. These tests describe a local prototype and do not establish performance on current air quality or in a different city.
+\end{abstract}
+\begin{IEEEkeywords}
+Air quality, Apache Spark, early warning, classification, streaming replay.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\subsection{Problem and scope}
+A station can report clean air at noon even when concentrations will rise sharply by 6 p.m. We ask whether the readings available at noon can anticipate that change. The output is a binary forecast for one station and one target hour. An exceedance at an intermediate hour alone does not make that target positive. We use 150 \unitconc{} as an experimental hourly cut-off. The historical Chinese air quality index uses a different averaging period \cite{aqi}. Our forecast cannot assign an official air quality category.
+
+\subsection{Data and objectives}
+The UCI Beijing Multi-Site Air Quality dataset \cite{uci,zhang} covers 1 March 2013 through 28 February 2017. Its twelve CSV files contain 420,768 station-hours and 18 columns in 32,087,523 bytes. Six pollutants, weather observations, times and station names provide both recent trends and information from nearby sites. The complete hourly grid makes missing measurements visible. The CC BY 4.0 licence permits reuse with attribution. No personal records are involved.
+
+The project set four targets for the prototype before the course discussion. Table~\ref{tab:obj} preserves the original targets. The revised evaluation uses the same test year as the earlier submission. It is a correction of an existing experiment, so independent confirmation would require a new time period.
+\begin{table}[!ht]\centering\small\singlespacing
+\caption{Prototype evaluation criteria}\label{tab:obj}
+\begin{tabular}{lp{0.74\linewidth}}\toprule
+ID & Success criterion\\\midrule
+O1 & Account for every raw record and leave no missing model features.\\
+O2 & Improve F1 by at least 10\% relative to persistence and achieve alert recall of at least 0.80.\\
+O3 & Keep the mean station F1 gap within 0.05 between held-out and included sites.\\
+O4 & Process a network-hour in under 10 seconds at the 95th percentile with two local Spark threads.\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Related Work}
+Shih et al. \cite{shih} used Spark for short-horizon air pollution forecasting in Taiwan. Bekkar et al. \cite{bekkar} studied deep learning in air quality prediction, while Li et al. \cite{li} used multiple Beijing stations. A forecast can appear effective simply because a polluted hour often follows another polluted hour \cite{pers}. Our evaluation therefore asks three separate questions. Does the model outperform persistence at a six-hour horizon? Can it warn during a clean period before a sustained episode? How well does it transfer to a station excluded from fitting?
+
+\section{Methodology}
+\subsection{Project plan and resources}
+Table~\ref{tab:plan} reconstructs a practical schedule for the completed prototype from the work packages and team responsibilities. Week numbers are suggested allocations. The team did not provide a dated work log. The separate twelve-week plan in the project files concerns future deployment.
+\begin{table}[!ht]\centering\small\singlespacing
+\caption{Prototype work plan with acceptance checks}\label{tab:plan}
+\begin{tabular}{llp{0.51\linewidth}}\toprule
+Week & Lead & Milestone and evidence\\\midrule
+1 & M. Salama & Define scope, targets, risks and evaluation split.\\
+1--2 & M. Gaber & Verify CSV files, audit keys and create Spark features.\\
+2--3 & N. Abdelal & Compare models and select validation thresholds.\\
+3--4 & R. Amr & Replay dated files, write scores and compare with batch.\\
+4--5 & E. Nabil & Package documentation, licence and public-use examples.\\
+5 & All members & Review figures, model limits and reproducibility checks.\\\bottomrule
+\end{tabular}\end{table}
+
+The prototype uses open-source software on one machine without a paid cluster. Training and replay can run sequentially. We used Spark 3.5.3, Python 3.12 and Java 21 in the rerun. Local mode permits concurrent tasks but shares a single host. The raw files fit in memory. We use Spark to test a workflow that can handle additional stations, repeated forecasts and delayed messages. The experiment does not establish a minimum data size at which Spark outperforms a single-process alternative.
+
+\subsection{Architecture and data lifecycle}
+Spark reads typed CSV fields, verifies station-hour keys and registers station-partitioned Parquet in Hive. The raw Parquet layer occupies about 9.4 MB. A local mapper, sort and reducer independently aggregate the station totals. We compare these with Hive SQL. Feature preparation and MLlib training share the same Spark API \cite{spark,mllib}. A small month-hour table is broadcast to workers, and training data are cached to avoid repeated scans.
+\begin{figure}[!ht]\centering\singlespacing\small
+\setlength{\unitlength}{1mm}
+\begin{picture}(152,47)
+\put(0,34){\framebox(42,10){12 CSV files}}
+\put(55,34){\framebox(42,10){Parquet and Hive}}
+\put(110,34){\framebox(42,10){Spark features}}
+\put(42,39){\vector(1,0){13}}\put(97,39){\vector(1,0){13}}
+\put(131,34){\vector(0,-1){6}}
+\put(110,18){\framebox(42,10){MLlib training}}
+\put(131,18){\vector(0,-1){6}}
+\put(0,2){\framebox(42,10){JSON replay}}
+\put(55,2){\framebox(42,10){Stream features}}
+\put(110,2){\framebox(42,10){RF scoring}}
+\put(42,7){\vector(1,0){13}}\put(97,7){\vector(1,0){13}}
+\put(110,11){\vector(-1,1){9}}
+\put(55,18){\framebox(46,10){MongoDB alerts}}
+\put(0,18){\framebox(42,10){Test explorer}}
+\put(120,28){\line(0,1){3}}\put(120,31){\line(-1,0){99}}\put(21,31){\vector(0,-1){3}}
+\end{picture}
+\caption{Local workflow. The offline explorer uses saved batch scores. Streaming uses the same feature logic and writes revised scores to MongoDB.}
+\end{figure}
+
+Hourly JSON files feed Structured Streaming \cite{stream}. A unique station-hour key prevents duplicate documents. The replay database is separate from the live-mode database. The service binds locally in the supplied Compose configuration. A deployment should authenticate writers, encrypt connections, restrict access to alerts and monitor stale sensors. Kafka, HDFS and YARN remain proposed infrastructure. They were not required by this local test.
+\subsection{Risks and controls}
+Future information leaking into training is the main methodological risk. We use chronological splits, past-only windows and a six-hour exclusion at each training boundary. To reduce the risk of data corruption, we retain the CSV files and compare their checksums before use. To prevent silently overcounting alerts, we use replay checkpoints and keyed writes. We report false alarms and misses together so users can assess alert fatigue. The cost of a later deployment depends on the number of stations and service hours. A small pilot should precede any paid expansion.
+
+\subsection{Cleaning and feature engineering}
+There are 38,600 incomplete rows and no duplicated station-hour keys. Dropping incomplete rows would remove 9.2\% of observations. The 8,739 missing \pmfine{} measurements form 2,837 gaps. Of these, 2,654 last at most six hours. Carrying the last observation forward for at most six hours fills 5,385 missing hours. The remaining 3,354 use medians by month and hour learned on the training partition. We flag imputed \pmfine{} inputs and never impute the target.
+
+When both readings exist and \pmfine{} exceeds 1.1 times PM$_{10}$, we flag PM$_{10}$ as unreliable. This affects 17,037 pairs. A missing \pmfine{} value alone leaves the corresponding PM$_{10}$ reading intact in 2,506 rows. We retain extreme \pmfine{} observations because a conventional interquartile cut-off of 247.5 \unitconc{} would discard 19,142 of the 62,670 observed high hours. We cap PM$_{10}$, SO$_2$, NO$_2$, CO, O$_3$ and wind speed at their training 99.9th percentiles.
+\begin{table}[!ht]\centering\small\singlespacing
+\caption{Inputs available at the issue hour}\label{tab:features}
+\begin{tabular}{lrp{0.56\linewidth}}\toprule
+Group & Count & Variables\\\midrule
+Current & 2 & Log-transformed \pmfine{} and imputation flag.\\
+History & 11 & Lags of 1, 3, 6, 12 and 24 hours, three rolling means, a 24-hour maximum and two changes.\\
+Co-pollutants & 5 & Log-transformed PM$_{10}$, SO$_2$, NO$_2$, CO and O$_3$.\\
+Weather & 10 & Temperature, pressure, dew point, rain, wind speed and components, dew-point depression and two changes.\\
+Network & 3 & Mean and maximum at other stations and three-hour change in their mean.\\
+Calendar & 4 & Sine and cosine of hour and month.\\\midrule
+Total & 35 & All available at or before issue time.\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Target, splits and models}
+Let $x_{s,t}$ denote the measured concentration for station $s$ at hour $t$. The target is
+\begin{equation}
+y_{s,t}=\mathbf{1}\{x_{s,t+6}>150\}.
+\end{equation}
+When $x_{s,t+6}$ is absent, the outcome is unknown. Of 420,768 rows, 288 lack warm-up history and 8,811 lack a target after warm-up. This leaves 411,669 labelled examples before boundary exclusions. Training spans March 2013 to February 2015 and validation the following year. Excluding 72 station-hours at the end of each partition leaves 205,629 training and 103,215 validation rows. The final year has 105,120 issue times and 102,681 observed targets.
+
+\begin{singlespace}\small
+\noindent\textit{Listing 1. Missing-value handling and observed targets in PySpark.}
+\begin{verbatim}
+bad = F.col("PM25") > 1.1 * F.col("PM10")
+df = df.withColumn("PM10", F.when(bad, F.lit(None))
+                              .otherwise(F.col("PM10")))
+w = W.partitionBy("station").orderBy("ts")
+future = F.lead("pm25_obs", 6).over(w)
+df = df.withColumn("y", F.when(future.isNotNull(),
+                               (future > 150).cast("double")))
+\end{verbatim}\end{singlespace}
+
+Logistic regression uses training means and standard deviations. Random forest (RF) averages randomized trees \cite{rf}, while gradient boosting (GBT) trains successive trees to improve the ensemble \cite{gbt}. Only 15.2\% of observed hours are heavy. We therefore compare validation areas under the precision--recall curve (PR-AUC) \cite{pr}. We keep RF as the previously designated alert model and tune each family separately. We choose a maximum-F1 threshold and a lower RF threshold that first reaches 0.85 recall on validation. Both remain fixed during testing.
+
+\begin{table}[!ht]\centering\small\singlespacing
+\caption{Validation grid, with wall-clock fitting time for this run}
+\begin{tabular}{llrr}\toprule
+Family & Setting & PR-AUC & Seconds\\\midrule
+\Gridrows
+\bottomrule\end{tabular}\end{table}
+
+RF uses 100 trees, at least 20 examples per leaf, square-root feature sampling, a 0.7 subsample and 64 bins. GBT uses 60 iterations, step size 0.1, a 0.7 subsample, 64 bins and at least 50 examples per leaf. Both use seed 7. Fit times depend on local load.
+
+\subsection{Evaluating episodes and station transfer}
+An episode begins with three observed hours above 150 following six observed hours at or below 150. Each station contributes its own events. We scan the complete timeline before filtering unknown targets. A hit requires at least one alert in the preceding six hours. The lead time is measured from the earliest such alert. This is a window-based measure. An alert in that window can target a later hour within the episode. It need not pinpoint the first heavy hour.
+
+We split the twelve stations into four groups of three. For each group we fit cleaning parameters, construct training and validation network features, fit the model and calibrate its threshold using only the other nine stations. At prediction time all twelve sites can supply current observations and recent history. The held-out station needs 24 hours of prior readings. This tests transfer within a connected monitoring network. To keep the repeated fits affordable, we use a separate fixed RF with 32 trees of depth 8 in both arms of this comparison. Its all-station reference is trained and calibrated independently.
+
+\subsection{Replay protocol}
+We replay 15--21 December 2016 using a 54-hour history and one input file per network-hour. Selected messages arrive twice or one hour late. After late records arrive, affected hours are scored again. We compare the final stored scores with batch scores. Processing time covers the scoring callback and writes. It excludes time spent waiting for a sensor or the next trigger.
+\section{Results}
+\subsection{Variation by time and model}
+The observed share of heavy hours differs by season and hour (Fig.~\ref{fig:heatmap}). In the test period 14,746 of 102,681 observed target hours exceeded 150 \unitconc{}. Table~\ref{tab:res} separates the choice that maximises validation F1 from the alert policy. Precision is the share of alerts followed by heavy pollution at the target hour. The false-positive rate (FPR) instead divides false positives by all observed negative targets.
+\fig{heatmap}{0.79}{Percentage of observed station-hours exceeding the study cut-off across all four years.}
+\begin{table}[!ht]\centering\small\singlespacing
+\caption{Final-year results. The last column counts episodes warned out of 593.}\label{tab:res}
+\begin{tabular}{lrrrrr}\toprule
+Method & Precision & Recall & F1 & FPR & Hits\\\midrule
+\Metricrows
+\bottomrule\end{tabular}\end{table}
+
+GBT at depth 4 led the revised validation grid by about 0.0005 PR-AUC over RF at depth 12. We retained the original RF model family for the warning experiment and recalibrated both thresholds. At an RF threshold of \Bestcut{}, F1 improved by \Gain{} relative to persistence. At \Alertcut{}, RF alerted on more hours, raising recall to \Alertrec{} and lowering precision to \Alertprec{}. The latter policy produced 7,707 false positives and 2,160 missed positive hours. A weekly block bootstrap with 5,000 resamples gave a 95\% interval of 5.38\% to 10.17\% for relative RF F1 improvement over persistence. The corresponding interval comparing RF with GBT included zero.
+
+\subsection{Episode warnings}
+The earlier analysis discarded rows missing a future outcome before looking for events. This omitted 32 otherwise observable episodes. Scanning the full timeline yields 593 events. The revised RF alert policy warned before 489 (82.46\%), as shown in Fig.~\ref{fig:episodes}. The median lead time of four hours is conditional on detection. Persistence at 150 cannot warn in a window defined to contain six clean hours. The tuned persistence rule and time-shifted alerts provide more informative comparisons.
+\fig{episodes}{0.9}{Station-level episodes with an alert one to six hours before onset. Black marks average the results of cyclically shifting RF alerts by odd offsets from 3 to 49 weeks within each station.}
+
+\subsection{Station transfer}
+Mean F1 across held-out sites was \Held{} against \Seen{} when the sites were included (Fig.~\ref{fig:transfer}). The absolute gap was \Gap{}. Both arms used the smaller RF. The experiment cannot establish transfer to another city or to a station without recent measurements.
+\fig{transfer}{0.83}{Matched 32-tree models compared at each site. The horizontal scale is truncated to show small differences.}
+
+\subsection{Historical replay}
+We processed 168 network-hours with \Duplicates{} duplicate messages and \Late{} delayed messages. The final database contained \Docs{} distinct score documents, including negative decisions. Of these, \Parity{} agreed with batch predictions to within $10^{-9}$. Median callback duration was \Median{} seconds and the 95th percentile was \Pninety{} seconds. Figure~\ref{fig:stream} illustrates one station.
+\fig{stream}{0.84}{Dongsi, 15--21 December 2016. The upper panel shows current concentration. The lower panel shows RF risk at issue time for the hour six hours ahead.}
+
+\section{Discussion}
+\subsection{Performance against objectives}
+\begin{table}[!ht]\centering\small\singlespacing
+\caption{Comparison with the original objectives}
+\begin{tabular}{llr}\toprule
+Target & Measured result & Assessment\\\midrule
+O1 & 420,768 accounted for, zero missing features & Met\\
+O2a & Relative F1 gain of \Gain{} versus 10\% & Not met\\
+O2b & Alert recall of \Alertrec{} versus 0.80 & Met\\
+O3 & Mean gap of \Gap{} versus 0.05 (compact RF) & Met\\
+O4 & 95th percentile of \Pninety{} s versus 10 s & \Speedstatus\\\bottomrule
+\end{tabular}\end{table}
+Persistence is competitive when an episode continues for hours. A school deciding whether to review an outdoor activity may value advance notice more than the highest F1. In that setting the cost of missed events needs to be weighed against repeated false alarms. A six-hour forecast horizon does not guarantee six hours of notice.
+
+\subsection{Contribution to the community}
+The project package includes a browser-based explorer for the twelve stations, a model card, a reproducible evaluation and a station-level event list. For example, a user can select Dongsi on 16 December 2016, step through the hours and compare each alert with the measurement six hours later. The explorer distinguishes a missing outcome from a correct negative decision. Community groups can use this historical exercise to discuss the trade-off between false alarms and missed events.
+
+The original project is available at \url{https://github.com/nor67643-ui/SmogWatch}. The accompanying revision is distributed separately. The MIT licence covers code. The data retain their own attribution and licence. A local pilot would require new observations, retraining and consultation with the receiving community. We did not measure behavioural or health outcomes. Areas without monitors are less well represented. Alerts should support official guidance and should display uncertainty, reading age and coverage before public use.
+
+\subsection{Limitations}
+The archive ends in 2017. Weather, emissions and station placement can change. The stations share a regional weather system, so the 593 station events do not represent 593 independent citywide incidents. Network summaries assume access to other sites. Delays can affect first-issued forecasts even when final corrected records agree with batch outputs. Testing on one machine does not measure performance on a distributed cluster. Replicating rows for an optional load test cannot add independent evidence about accuracy.
+
+\section{Conclusion}
+SmogWatch provides a six-hour binary forecast and a separate estimate of advance warning at the episode level. The corrected evaluation found 489 advance warnings among 593 observed events. A future pilot should evaluate first-issued warnings on a fresh season, measure alert fatigue, and compare performance under prolonged sensor outages before adopting the system in another city.
+
+\section*{Acknowledgment}
+We thank Dr. Ibrahim Zaghloul and the CSCI461 teaching team for their support, and S. Chen for making the dataset available.
+\singlespacing
+\input{sources}
+\end{document}

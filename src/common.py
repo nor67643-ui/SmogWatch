@@ -1,6 +1,6 @@
 """Shared configuration, cleaning and feature logic (used by BOTH batch and streaming)."""
 import json, math, os, time
-os.environ["TZ"] = "UTC"; time.tzset()   # Python and Spark must agree on the clock, or alerts shift by the local UTC offset
+os.environ["TZ"] = "UTC"; (getattr(time, "tzset", lambda: None))()   # Python and Spark must agree on the clock, or alerts shift by the local UTC offset
 from pyspark.sql import SparkSession, functions as F, Window as W, types as T
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +33,7 @@ def spark(app, cores="*", hive=False, shuffle=8):
          .config("spark.sql.session.timeZone", "UTC")
          .config("spark.sql.adaptive.enabled", "true")
          .config("spark.ui.enabled", "false")
+         .config("spark.ui.showConsoleProgress", "false")
          .config("spark.sql.warehouse.dir", os.path.join(LAKE, "warehouse")))
     if hive:
         b = b.config("spark.hadoop.javax.jdo.option.ConnectionURL",
@@ -47,7 +48,7 @@ def rules(df):
     for c in POLL + ["WSPM", "RAIN"]:
         df = df.withColumn(c, F.when(F.col(c) >= 0, F.col(c)))
     # PM2.5 is a subset of PM10, so PM2.5 > PM10 is inconsistent (10% tolerance): distrust PM10
-    return df.withColumn("PM10", F.when(~(F.col("PM25") > 1.1 * F.col("PM10")), F.col("PM10")))
+    return df.withColumn("PM10", F.when(F.col("PM25") > 1.1 * F.col("PM10"), F.lit(None).cast("double")).otherwise(F.col("PM10")))
 
 def fit_params(train):
     """Everything that is *learned* in cleaning comes from the training years only."""

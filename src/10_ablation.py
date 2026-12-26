@@ -1,4 +1,4 @@
-"""O3: train without a station, test on it. Ablation: remove feature groups. Both use the selected RF settings."""
+"""Optional feature-group ablation for the main random forest."""
 import sys, json, numpy as np
 from common import *
 from pyspark.ml import Pipeline
@@ -17,12 +17,6 @@ def f1(d, t): a = d.p >= t; tp = (a & (d.y == 1)).sum(); return float(2 * tp / (
 def curve(d):
     o = np.argsort(-d.p.to_numpy(), kind="stable"); y = d.y.to_numpy()[o]; tp = np.cumsum(y); k = np.arange(1, len(y) + 1); P, R = tp / k, tp / y.sum()
     return float(np.sum(np.diff(np.r_[0, R]) * P)), float(d.p.to_numpy()[o][np.argmax(2 * P * R / np.maximum(P + R, 1e-12))])
-S = sorted(r[0] for r in tr.select("station").distinct().collect()); folds = [S[i::4] for i in range(4)]
-res = {"folds": folds, "unseen": {}}
-for h in folds:
-    m = fit(tr.filter(~F.col("station").isin(h)), FEATURES); d = score(m, te.filter(F.col("station").isin(h)))
-    for st in h: res["unseen"][st] = f1(d[d.station == st], thr)
-    print(h, {st: res["unseen"][st] for st in h}, flush=True); save("transfer", res)
 G = {"neighbours": ["nb_mean", "nb_max", "nb_d3"], "meteorology": ["TEMP","PRES","DEWP","RAIN","WSPM","wind_u","wind_v","dew_dep","pres_d6","temp_d6"],
      "co-pollutants": ["log_pm10", "SO2", "NO2", "CO", "O3"], "PM2.5 history": ["lag1","lag3","lag6","lag12","lag24","mean3","mean6","mean24","max24","d3","d6"], "calendar": ["hour_sin","hour_cos","mon_sin","mon_cos"]}
 ab = {}

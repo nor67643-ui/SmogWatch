@@ -1,0 +1,41 @@
+PASS  PRSA_Data_Aotizhongxin_20130301-20170228.csv
+PASS  PRSA_Data_Changping_20130301-20170228.csv
+PASS  PRSA_Data_Dingling_20130301-20170228.csv
+PASS  PRSA_Data_Dongsi_20130301-20170228.csv
+PASS  PRSA_Data_Guanyuan_20130301-20170228.csv
+PASS  PRSA_Data_Gucheng_20130301-20170228.csv
+PASS  PRSA_Data_Huairou_20130301-20170228.csv
+PASS  PRSA_Data_Nongzhanguan_20130301-20170228.csv
+PASS  PRSA_Data_Shunyi_20130301-20170228.csv
+PASS  PRSA_Data_Tiantan_20130301-20170228.csv
+PASS  PRSA_Data_Wanliu_20130301-20170228.csv
+PASS  PRSA_Data_Wanshouxigong_20130301-20170228.csv
+PASS  420,768 unique station-hours
+PASS  2,506 usable PM10 readings where PM2.5 is missing
+PASS  Hive and local MapReduce agree at Aotizhongxin
+PASS  Hive and local MapReduce agree at Changping
+PASS  Hive and local MapReduce agree at Dingling
+PASS  Hive and local MapReduce agree at Dongsi
+PASS  Hive and local MapReduce agree at Guanyuan
+PASS  Hive and local MapReduce agree at Gucheng
+PASS  Hive and local MapReduce agree at Huairou
+PASS  Hive and local MapReduce agree at Nongzhanguan
+PASS  Hive and local MapReduce agree at Shunyi
+PASS  Hive and local MapReduce agree at Tiantan
+PASS  Hive and local MapReduce agree at Wanliu
+PASS  Hive and local MapReduce agree at Wanshouxigong
+PASS  Row reconciliation and complete features
+PASS  Identical raw and forecast timeline
+PASS  All future concentrations align at exactly six hours
+PASS  tp recomputed from raw measurements and scores
+PASS  fp recomputed from raw measurements and scores
+PASS  tn recomputed from raw measurements and scores
+PASS  fn recomputed from raw measurements and scores
+PASS  All 593 events and individual warning times independently reproduced
+PASS  Event detection count
+PASS  Each site held out exactly once
+PASS  RF pipeline present
+PASS  GBT pipeline present
+PASS  LR pipeline present
+PASS  All replay scores agree with batch after delayed messages
+PASS  168 replay callbacks and matching p95

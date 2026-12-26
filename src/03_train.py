@@ -12,7 +12,7 @@ emb = lambda d: F.expr(f"timestamp'{d}' - interval {HORIZON} hours")   # purge r
 keep = ["station", "ts", "y", "PM25", "pm25_obs", "pm25_fut"]
 tr = g.filter((F.col("split") == "train") & (F.col("ts") < emb(TRAIN_END))).select(*keep, *FEATURES).repartition(4).cache()
 va = g.filter((F.col("split") == "val") & (F.col("ts") < emb(VAL_END))).select(*keep, *FEATURES).cache()
-te = g.filter("split='test'").select(*keep, *FEATURES).cache()
+te = s.read.parquet(f"{LAKE}/gold").filter("split='test'").select(*keep, *FEATURES).cache()
 print("rows", tr.count(), va.count(), te.count())
 va_ = VectorAssembler(inputCols=FEATURES, outputCol="raw_vec")
 def stages(est, scale):
@@ -34,7 +34,7 @@ for name, (a, p, m, dt) in best.items():
     for part, d in (("val", va), ("test", te)):
         q = m.transform(d).select(*keep, vector_to_array("probability")[1].alias("p"))
         q.coalesce(1).write.mode("overwrite").parquet(f"{LAKE}/pred/{name}_{part}")
-    info[name] = {"params": p, "fit_s": dt, "val_pr_auc": a, "test_pr_auc": pr.evaluate(m.transform(te)), "test_roc_auc": roc.evaluate(m.transform(te))}
+    info[name] = {"params": p, "fit_s": dt, "val_pr_auc": a, "test_pr_auc": pr.evaluate(m.transform(te.filter("y is not null"))), "test_roc_auc": roc.evaluate(m.transform(te.filter("y is not null")))}
     fm = m.stages[-1]
     info[name]["importance"] = dict(zip(FEATURES, (fm.coefficients if name == "LR" else fm.featureImportances).toArray().tolist()))
 save("models", info); print({k: {a: b for a, b in v.items() if a != "importance"} for k, v in info.items()})

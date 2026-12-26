@@ -1,5 +1,6 @@
 """Data scale-up x cores for the cleaning + feature job; Parquet vs CSV; cache vs no cache."""
-import time, sys, numpy as np
+import time, sys, numpy as np, os
+os.environ.pop("SMOG_MASTER", None)
 from common import *
 from pyspark.ml.feature import VectorAssembler
 from pyspark.ml.classification import LogisticRegression

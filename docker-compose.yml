@@ -1,7 +1,7 @@
 # Deployment template. Not run or benchmarked in the paper. Ports are bound to localhost only.
 services:
   mongo:
-    image: mongodb/mongodb-community-server:8.0-ubi8
+    image: mongo:7.0.14
     ports: ["127.0.0.1:27017:27017"]
   kafka:
     image: apache/kafka:3.8.0

@@ -1,3 +1,5 @@
-lake/
+lake/*
+!lake/models/
+!lake/pred/
 __pycache__/
 *.log

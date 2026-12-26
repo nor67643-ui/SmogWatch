@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmogWatch · Beijing</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f5;color:#123342;font:16px/1.5 system-ui;margin:0 auto;max-width:1080px;padding:4vw}
+h1{font:700 clamp(36px,6vw,62px)/1.1 Georgia;margin:8px 0}b{font-size:clamp(20px,3vw,34px);display:block}small,label{font-weight:650;color:#32666c}header{border-bottom:1px solid #bbcfd2;padding-bottom:18px;margin-bottom:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}article,section{padding:20px;background:white;border-radius:14px;margin:12px 0}article{flex:1;min-width:180px}select,input,button{font:inherit;padding:8px;border:1px solid #bdd0d2;background:white;border-radius:7px;color:inherit}button{cursor:pointer}input[type=range]{width:100%;accent-color:#00695b}svg{width:100%;display:block}strong{color:#a4461b}h2{margin:0;font-size:19px}footer{font-size:14px;color:#486572}#state{padding:10px 0;font-weight:bold}a{color:inherit}
+</style>
+<header><small>BEIJING &nbsp; / &nbsp; HISTORICAL TEST YEAR &nbsp; / &nbsp; 2016–17</small><h1>SmogWatch</h1>Explore the six-hour PM₂.₅ forecast at 12 monitoring stations.</header>
+<div class=row><label>Station <select id=site></select></label><label>Issue date <input id=day type=date min=2016-03-01 max=2017-02-28 value=2016-12-16></label><button id=prev aria-label="Previous hour">−1 h</button><button id=next>+1 h</button></div>
+<section><h2 id=time></h2><input aria-label="Issue hour" id=hour type=range min=0 max=23 value=12><div id=state></div></section>
+<div class=row><article>Observed now<b id=now></b>µg/m³</article><article>RF risk score<b id=score></b><span id=rule></span></article><article>Observed at +6 h<b id=future></b>µg/m³</article></div>
+<section><h2>Forecast scores across the day</h2><small>Each bar represents one issue hour. Orange indicates an alert. The outline marks your selection.</small><svg id=chart viewBox="0 0 800 215" role=img aria-label="Hourly forecast scores"></svg><div id=summary></div></section>
+<footer>Research replay only. A score at or above the alert threshold triggers a warning for PM₂.₅ above 150 µg/m³ exactly six hours later. A missing observation is shown as a dash. No live sensors or health guidance. Data from <a href="https://doi.org/10.24432/C5RK5G">S. Chen, UCI</a> · CC BY 4.0.</footer>
+<script>
+const data=__DATA__,cut=__CUT__,limit=__LIMIT__,el=id=>document.getElementById(id),base=Date.UTC(2016,2,1),stamp=i=>new Date(base+i*3600000).toISOString().slice(0,16).replace('T',' ');
+for(const st of Object.keys(data))el('site').add(new Option(st,st));el('site').value='Dongsi';
+const pos=()=>Math.round((Date.parse(el('day').value)-base)/3600000)+Number(el('hour').value);
+function update(delta=0){
+let i=Math.max(0,Math.min(8759,pos()+delta));if(!Number.isFinite(i))i=0;
+el('day').value=stamp(i).slice(0,10);el('hour').value=i%24;
+const g=data[el('site').value],[v,p,f]=g[i],yes=p>=cut,day=g.slice(i-i%24,i-i%24+24);
+el('time').textContent=stamp(i)+'  →  '+stamp(i+6)+' · Beijing clock';
+el('now').textContent=v??'—';el('future').textContent=f??'—';el('score').textContent=(100*p).toFixed(1)+'%';el('rule').textContent='Alert threshold '+(cut*100).toFixed(2)+'%';
+el('state').textContent=(yes?'Alert issued':'No alert')+' · '+(f===null?'Outcome unavailable':f>limit?(yes?'Heavy pollution correctly flagged':'Missed heavy pollution'):(yes?'False alarm':'Correctly below or at limit'));
+el('chart').innerHTML=day.map((r,k)=>'<rect x="'+(36+k*31)+'" y="'+(180-160*r[1])+'" width="23" height="'+(160*r[1])+'" fill="'+(r[1]>=cut?'#bd5829':'#087d79')+'"/><text x="'+(38+k*31)+'" y="205" fill="#345">'+String(k).padStart(2,'0')+'</text>').join('')+'<path d="M32 '+(180-160*cut)+'h748" stroke="#123342" stroke-dasharray="5 4"/><rect x="'+(33+31*(i%24))+'" y="15" width="29" height="168" fill="none" stroke="#123342" stroke-width="2"/>';
+el('summary').textContent=day.filter(r=>r[1]>=cut).length+' alerts in 24 forecasts · '+day.filter(r=>r[2]!==null).length+' outcomes available';
+}
+for(const k of ['site','day','hour'])el(k).oninput=()=>update();el('prev').onclick=()=>update(-1);el('next').onclick=()=>update(1);update()
+</script></html>

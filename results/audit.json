@@ -1,6 +1,6 @@
 {
  "rows": 420768,
- "ingest_s": 11.416351795196533,
+ "ingest_s": 12.007706642150879,
  "raw_bytes": 32087523,
  "parquet_bytes": 9391272,
  "distinct_keys": 420768,
